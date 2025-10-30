@@ -1,0 +1,66 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: order_postgres
+    environment:
+      POSTGRES_USER: order_user
+      POSTGRES_PASSWORD: order_pass
+      POSTGRES_DB: order_service
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: app_redis
+    ports:
+      - "6379:6379"
+
+  order-service:
+    build: ./order-service
+    container_name: order_service
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://order_user:order_pass@postgres:5432/order_service
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "3001:3001"
+
+  payment-service:
+    build: ./payment-service
+    container_name: payment_service
+    environment:
+      PORT: 3002
+    depends_on:
+      - redis
+    ports:
+      - "3002:3002"
+
+  warehouse-service:
+    build: ./warehouse-service
+    container_name: warehouse_service
+    environment:
+      PORT: 3003
+    depends_on:
+      - redis
+    ports:
+      - "3003:3003"
+
+  delivery-service:
+    build: ./delivery-service
+    container_name: delivery_service
+    environment:
+      PORT: 3004
+    depends_on:
+      - redis
+    ports:
+      - "3004:3004"
+
+volumes:
+  pgdata:

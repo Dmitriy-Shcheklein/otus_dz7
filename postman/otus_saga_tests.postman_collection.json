@@ -1,0 +1,166 @@
+{
+  "info": {
+    "name": "OTUS Saga E2E Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Тесты успешного и неуспешных сценариев создания заказа с использованием saga orchestration."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "arch.homework" },
+    { "key": "expectedOutcome", "value": "success" },
+    { "key": "pollAttempts", "value": "0" },
+    { "key": "maxAttempts", "value": "20" },
+    { "key": "pollDelayMs", "value": "500" },
+    { "key": "lastOrderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Success - Create order",
+      "item": [
+        {
+          "name": "Set Payment=success",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] },
+            "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" }
+          }
+        },
+        {
+          "name": "Set Warehouse=success",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] },
+            "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" }
+          }
+        },
+        {
+          "name": "Set Delivery=success",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] },
+            "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" }
+          }
+        },
+        {
+          "name": "[Success] Create order",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('expectedOutcome', 'success');",
+                  "pm.collectionVariables.set('pollAttempts', '0');"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.code === 201);",
+                  "const body = pm.response.json();",
+                  "pm.expect(body).to.have.property('id');",
+                  "pm.collectionVariables.set('lastOrderId', String(body.id));",
+                  "postman.setNextRequest('[Success] Poll order status');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": { "raw": "http://{{baseUrl}}:3001/orders", "host": ["http://{{baseUrl}}"], "port": "3001", "path": ["orders"] },
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [1,2]\n}" }
+          }
+        },
+        {
+          "name": "[Success] Poll order status",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "let attempts = parseInt(pm.collectionVariables.get('pollAttempts') || '0', 10); attempts += 1; pm.collectionVariables.set('pollAttempts', String(attempts));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const expected = pm.collectionVariables.get('expectedOutcome');",
+                  "const status = pm.response.json();",
+                  "const orderStatus = status.orderStatus;",
+                  "if (expected === 'success') {",
+                  "  if (orderStatus === 'success') { pm.test('Order reached success', () => true); }",
+                  "  else { const attempts = parseInt(pm.collectionVariables.get('pollAttempts')||'0',10); const maxAttempts = parseInt(pm.collectionVariables.get('maxAttempts')||'20',10); if (attempts < maxAttempts) { setTimeout(() => postman.setNextRequest('[Success] Poll order status'), parseInt(pm.collectionVariables.get('pollDelayMs')||'500',10)); } else { pm.test('Order should be success but is ' + orderStatus, () => false); } }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://{{baseUrl}}:3001/orders/{{lastOrderId}}/status", "host": ["http://{{baseUrl}}"], "port": "3001", "path": ["orders","{{lastOrderId}}","status"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Failure - Payment",
+      "item": [
+        { "name": "Set Payment=fail", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": false\n}" } } },
+        { "name": "Set Warehouse=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Set Delivery=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        {
+          "name": "[PaymentFail] Create order",
+          "event": [
+            {"listen": "prerequest", "script": {"exec": ["pm.collectionVariables.set('expectedOutcome', 'failed'); pm.collectionVariables.set('pollAttempts','0');"]}},
+            {"listen":"test","script":{"exec":["const body = pm.response.json(); pm.collectionVariables.set('lastOrderId', String(body.id)); postman.setNextRequest('[PaymentFail] Poll order status');"]}}
+          ],
+          "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":{"raw":"http://{{baseUrl}}:3001/orders","host":["http://{{baseUrl}}"],"port":"3001","path":["orders"]},"body":{"mode":"raw","raw":"{\n  \"items\": [3,4]\n}"}}
+        },
+        {"name":"[PaymentFail] Poll order status","event":[{"listen":"test","script":{"exec":["const status = pm.response.json(); const orderStatus = status.orderStatus; if (orderStatus === 'failed') { pm.test('Order failed as expected (payment)', () => true); } else { let a=parseInt(pm.collectionVariables.get('pollAttempts')||'0',10)+1; pm.collectionVariables.set('pollAttempts',String(a)); if(a<parseInt(pm.collectionVariables.get('maxAttempts')||'20',10)){ setTimeout(()=>postman.setNextRequest('[PaymentFail] Poll order status'), parseInt(pm.collectionVariables.get('pollDelayMs')||'500',10)); } else { pm.test('Order should fail but is '+orderStatus, ()=>false);} }"]}}],"request":{"method":"GET","url":{"raw":"http://{{baseUrl}}:3001/orders/{{lastOrderId}}/status","host":["http://{{baseUrl}}"],"port":"3001","path":["orders","{{lastOrderId}}","status"]}}},
+        { "name": "Reset Payment=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Warehouse=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Delivery=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } }
+      ]
+    },
+    {
+      "name": "3. Failure - Warehouse",
+      "item": [
+        { "name": "Set Payment=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Set Warehouse=fail", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": false\n}" } } },
+        { "name": "Set Delivery=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        {"name":"[WarehouseFail] Create order","event":[{"listen":"prerequest","script":{"exec":["pm.collectionVariables.set('expectedOutcome','failed'); pm.collectionVariables.set('pollAttempts','0');"]}},{"listen":"test","script":{"exec":["const body = pm.response.json(); pm.collectionVariables.set('lastOrderId', String(body.id)); postman.setNextRequest('[WarehouseFail] Poll order status');"]}}],"request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":{"raw":"http://{{baseUrl}}:3001/orders","host":["http://{{baseUrl}}"],"port":"3001","path":["orders"]},"body":{"mode":"raw","raw":"{\n  \"items\": [5,6]\n}"}}},
+        {"name":"[WarehouseFail] Poll order status","event":[{"listen":"test","script":{"exec":["const orderStatus = pm.response.json().orderStatus; if (orderStatus==='failed'){ pm.test('Order failed as expected (warehouse)',()=>true);} else { let a=parseInt(pm.collectionVariables.get('pollAttempts')||'0',10)+1; pm.collectionVariables.set('pollAttempts',String(a)); if(a<parseInt(pm.collectionVariables.get('maxAttempts')||'20',10)){ setTimeout(()=>postman.setNextRequest('[WarehouseFail] Poll order status'), parseInt(pm.collectionVariables.get('pollDelayMs')||'500',10)); } else { pm.test('Order should fail but is '+orderStatus, ()=>false);} }"
+          ]}}],
+          "request": {"method":"GET","url":{"raw":"http://{{baseUrl}}:3001/orders/{{lastOrderId}}/status","host":["http://{{baseUrl}}"],"port":"3001","path":["orders","{{lastOrderId}}","status"]}}
+        },
+        { "name": "Reset Payment=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Warehouse=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Delivery=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } }
+      ]
+    },
+    {
+      "name": "4. Failure - Delivery",
+      "item": [
+        { "name": "Set Payment=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Set Warehouse=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Set Delivery=fail", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": false\n}" } } },
+        {"name":"[DeliveryFail] Create order","event":[{"listen":"prerequest","script":{"exec":["pm.collectionVariables.set('expectedOutcome','failed'); pm.collectionVariables.set('pollAttempts','0');"]}},{"listen":"test","script":{"exec":["const body = pm.response.json(); pm.collectionVariables.set('lastOrderId', String(body.id)); postman.setNextRequest('[DeliveryFail] Poll order status');"]}}],"request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":{"raw":"http://{{baseUrl}}:3001/orders","host":["http://{{baseUrl}}"],"port":"3001","path":["orders"]},"body":{"mode":"raw","raw":"{\n  \"items\": [7,8]\n}"}}},
+        {"name":"[DeliveryFail] Poll order status","event":[{"listen":"test","script":{"exec":["const orderStatus = pm.response.json().orderStatus; if (orderStatus==='failed'){ pm.test('Order failed as expected (delivery)',()=>true);} else { let a=parseInt(pm.collectionVariables.get('pollAttempts')||'0',10)+1; pm.collectionVariables.set('pollAttempts',String(a)); if(a<parseInt(pm.collectionVariables.get('maxAttempts')||'20',10)){ setTimeout(()=>postman.setNextRequest('[DeliveryFail] Poll order status'), parseInt(pm.collectionVariables.get('pollDelayMs')||'500',10)); } else { pm.test('Order should fail but is '+orderStatus, ()=>false);} }"
+          ]}}],
+          "request": {"method":"GET","url":{"raw":"http://{{baseUrl}}:3001/orders/{{lastOrderId}}/status","host":["http://{{baseUrl}}"],"port":"3001","path":["orders","{{lastOrderId}}","status"]}}
+        },
+        { "name": "Reset Payment=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3002/status", "host": ["http://{{baseUrl}}"], "port": "3002", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Warehouse=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3003/status", "host": ["http://{{baseUrl}}"], "port": "3003", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } },
+        { "name": "Reset Delivery=success", "request": { "method": "POST", "header": [ { "key": "Content-Type", "value": "application/json" } ], "url": { "raw": "http://{{baseUrl}}:3004/status", "host": ["http://{{baseUrl}}"], "port": "3004", "path": ["status"] }, "body": { "mode": "raw", "raw": "{\n  \"value\": true\n}" } } }
+      ]
+    }
+  ]
+}
